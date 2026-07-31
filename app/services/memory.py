@@ -1,4 +1,5 @@
 """Long-term memory service using mem0 and pgvector with optional cache layer."""
+from urllib.parse import quote_plus
 
 from mem0 import AsyncMemory
 
@@ -27,7 +28,7 @@ class MemoryService:
                             "collection_name": settings.LONG_TERM_MEMORY_COLLECTION_NAME,
                             "dbname": settings.POSTGRES_DB,
                             "user": settings.POSTGRES_USER,
-                            "password": settings.POSTGRES_PASSWORD,
+                            "password": quote_plus(settings.POSTGRES_PASSWORD),
                             "host": settings.POSTGRES_HOST,
                             "port": settings.POSTGRES_PORT,
                         },

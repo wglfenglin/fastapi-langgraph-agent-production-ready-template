@@ -47,8 +47,10 @@ class Evaluator:
         """Initialize Evaluator with OpenAI and Langfuse clients."""
         self.client = openai.AsyncOpenAI(api_key=settings.EVALUATION_API_KEY, base_url=settings.EVALUATION_BASE_URL)
         self.langfuse = Langfuse(
-            public_key=settings.LANGFUSE_PUBLIC_KEY,
-            secret_key=settings.LANGFUSE_SECRET_KEY,
+            host="http://localhost:4000",
+
+            public_key="pk-lf-local-123456789",
+            secret_key="sk-lf-local-123456789",
             timeout=60,  # In seconds
         )
         # Initialize report data structure

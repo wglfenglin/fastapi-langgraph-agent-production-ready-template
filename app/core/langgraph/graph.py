@@ -16,7 +16,7 @@ from langchain_core.messages import (
     ToolMessage,
     convert_to_openai_messages,
 )
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.checkpoint.memory  import MemorySaver
 from langgraph.errors import GraphInterrupt
 from langgraph.graph import (
     END,
@@ -97,19 +97,26 @@ class LangGraphAgent:
         if self._connection_pool is None:
             try:
                 # Configure pool size based on environment
-                max_size = settings.POSTGRES_POOL_SIZE
+                max_size = settings.POSTGRES_MAX_POOL_SIZE
+                min_size = settings.POSTGRES_MIN_POOL_SIZE
 
-                connection_url = (
-                    "postgresql://"
-                    f"{quote_plus(settings.POSTGRES_USER)}:{quote_plus(settings.POSTGRES_PASSWORD)}"
-                    f"@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_DB}"
-                )
+                # connection_url = (
+                #     "postgresql://"
+                #     f"{quote_plus(settings.POSTGRES_USER)}:{quote_plus(settings.POSTGRES_PASSWORD)}"
+                #     f"@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_DB}"
+                # )
 
                 self._connection_pool = AsyncConnectionPool(
-                    connection_url,
+                    # connection_url,
                     open=False,
                     max_size=max_size,
+                    min_size=min_size,
                     kwargs={
+                        "user":settings.POSTGRES_USER,
+                        "password":settings.POSTGRES_PASSWORD,
+                        "host":settings.POSTGRES_HOST,
+                        "port":settings.POSTGRES_PORT,
+                        "dbname":settings.POSTGRES_DB,
                         "autocommit": True,
                         "connect_timeout": 5,
                         "prepare_threshold": None,
@@ -233,13 +240,14 @@ class LangGraphAgent:
                 # Get connection pool (may be None in production if DB unavailable)
                 connection_pool = await self._get_connection_pool()
                 if connection_pool:
-                    checkpointer = AsyncPostgresSaver(connection_pool)
-                    await checkpointer.setup()
+                    checkpointer = MemorySaver()
+                    logger.info("using_memory_checkpointer")
                 else:
                     # In production, proceed without checkpointer if needed
                     checkpointer = None
                     if settings.ENVIRONMENT != Environment.PRODUCTION:
                         raise Exception("Connection pool initialization failed")
+                    logger.warning("continuing_without_graph_checkpointer")
 
                 self._graph = graph_builder.compile(
                     checkpointer=checkpointer, name=f"{settings.PROJECT_NAME} Agent ({settings.ENVIRONMENT.value})"
@@ -299,11 +307,11 @@ class LangGraphAgent:
             "configurable": {"thread_id": session_id},
             "callbacks": callbacks,
             "metadata": {
-                "user_id": user_id,
-                "username": username,
-                "session_id": session_id,
-                "environment": settings.ENVIRONMENT.value,
-                "debug": settings.DEBUG,
+                "user_id": str(user_id),
+                "username": str(username),
+                "session_id": str(session_id),
+                "environment": str(settings.ENVIRONMENT.value),
+                "debug": str(settings.DEBUG),
             },
         }
 
@@ -369,11 +377,11 @@ class LangGraphAgent:
             "configurable": {"thread_id": session_id},
             "callbacks": callbacks,
             "metadata": {
-                "user_id": user_id,
-                "username": username,
-                "session_id": session_id,
-                "environment": settings.ENVIRONMENT.value,
-                "debug": settings.DEBUG,
+                "user_id": str(user_id),
+                "username": str(username),
+                "session_id": str(session_id),
+                "environment": str(settings.ENVIRONMENT.value),
+                "debug": str(settings.DEBUG),
             },
         }
         graph = await self._get_graph()
